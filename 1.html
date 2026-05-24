@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>银行家算法 - 交互式可视化演示</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', monospace;
+        }
+        body {
+            background: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            padding: 20px 24px;
+        }
+        h1 {
+            margin-top: 0;
+            color: #1e3c72;
+            font-size: 1.8rem;
+            border-left: 6px solid #2c7da0;
+            padding-left: 16px;
+        }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin: 20px 0;
+            background: #e9ecef;
+            padding: 16px;
+            border-radius: 20px;
+            align-items: flex-end;
+        }
+        .param-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: white;
+            padding: 8px 16px;
+            border-radius: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .param-group label {
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #2c3e66;
+        }
+        .param-group input {
+            width: 90px;
+            padding: 6px 10px;
+            border: 1px solid #ccc;
+            border-radius: 12px;
+            font-size: 1rem;
+            text-align: center;
+        }
+        button {
+            background: #2c7da0;
+            border: none;
+            color: white;
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.9rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        button:hover {
+            background: #1f5e7a;
+            transform: scale(0.98);
+        }
+        .danger-btn {
+            background: #b23c1c;
+        }
+        .danger-btn:hover {
+            background: #8e2e12;
+        }
+        .matrix-area {
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 0.85rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 8px 6px;
+            text-align: center;
+            background-color: white;
+        }
+        th {
+            background-color: #eef2ff;
+            font-weight: 600;
+            color: #0f3b5c;
+        }
+        .resource-header {
+            background-color: #d9e8f5;
+        }
+        .input-cell input {
+            width: 55px;
+            padding: 4px;
+            text-align: center;
+            border-radius: 8px;
+            border: 1px solid #aaa;
+        }
+        .status-panel {
+            background: #f8fafc;
+            padding: 16px;
+            border-radius: 24px;
+            margin-top: 20px;
+            border-left: 5px solid #2c7da0;
+        }
+        .log-area {
+            background: #1e293b;
+            color: #cbd5e6;
+            padding: 12px 18px;
+            border-radius: 20px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 16px;
+        }
+        .flex-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: flex-start;
+        }
+        .request-box {
+            background: #f1f5f9;
+            border-radius: 20px;
+            padding: 12px 20px;
+            min-width: 260px;
+        }
+        .badge-safe {
+            color: #0a5e2e;
+            background: #dff9e6;
+            border-radius: 40px;
+            padding: 4px 12px;
+            font-weight: bold;
+        }
+        .badge-unsafe {
+            color: #9b2e1c;
+            background: #ffe6e0;
+            border-radius: 40px;
+            padding: 4px 12px;
+            font-weight: bold;
+        }
+        hr {
+            margin: 20px 0;
+        }
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 0.75rem;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🔐 银行家算法 · 交互演示</h1>
+    <div class="toolbar">
+        <div class="param-group">
+            <label>📊 进程数 (n)</label>
+            <input type="number" id="procNum" min="1" max="8" value="5">
+        </div>
+        <div class="param-group">
+            <label>💎 资源种类 (m)</label>
+            <input type="number" id="resNum" min="1" max="5" value="3">
+        </div>
+        <button id="initBtn">🔄 初始化 / 重置表格</button>
+        <button id="safeCheckBtn" style="background:#2c6e2c;">✅ 安全性检查</button>
+    </div>
+
+    <div class="flex-row">
+        <div class="request-box">
+            <strong>📨 模拟资源请求</strong><br>
+            <label>进程 ID: </label>
+            <input type="number" id="reqPid" min="0" value="1" style="width:60px;">
+            <label>请求向量 (逗号分隔)</label>
+            <input type="text" id="reqVec" placeholder="例: 1,0,2" style="width:140px;">
+            <button id="requestBtn" style="background:#1f6392; margin-top:8px;">🚀 提交请求</button>
+            <div style="font-size:0.7rem; margin-top:6px;">注意: 请求将试探分配并执行安全性检查</div>
+        </div>
+        <div class="request-box">
+            <strong>⚙️ 快速示例</strong><br>
+            <button id="loadExampleBtn" style="background:#4b6a8b;">📋 加载课堂经典案例 (5进程3资源)</button>
+            <div style="margin-top:6px; font-size:0.7rem;">Max / Allocation / Available 预置为安全状态</div>
+        </div>
+    </div>
+
+    <div class="matrix-area">
+        <h3>📌 资源分配表 (可编辑数字)</h3>
+        <div id="tablesContainer"></div>
+    </div>
+
+    <div class="status-panel" id="statusPanel">
+        <strong>🔍 状态信息</strong><br>
+        <span id="securityStatus">⚪ 未进行安全性检查</span>
+        <div id="safeSeqDisplay" style="font-family: monospace; margin-top: 6px;"></div>
+    </div>
+
+    <div class="log-area" id="logArea">
+        📌 日志记录:<br>
+        等待操作...
+    </div>
+    <footer>
+        银行家算法可视化 | 实时计算 Need = Max - Allocation | 安全性检查通过试探检查是否存在安全序列
+    </footer>
+</div>
+
+<script>
+    // ---------- 全局变量 ----------
+    let n = 5;          // 进程数
+    let m = 3;          // 资源种类
+    let Max = [];
+    let Allocation = [];
+    let Need = [];
+    let Available = [];
+
+    // 用于存储当前显示的表格DOM引用 (重新渲染时重建)
+    // 直接渲染生成所有输入框，数据实时从输入框中读取
+
+    // 工具: 添加日志
+    function addLog(msg, isError = false) {
+        const logDiv = document.getElementById("logArea");
+        const time = new Date().toLocaleTimeString();
+        const color = isError ? "#f9ac9c" : "#b9f3cf";
+        const prefix = isError ? "❌ " : "✅ ";
+        logDiv.innerHTML += `<div style="color:${color};">[${time}] ${prefix}${msg}</div>`;
+        logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    // 从表格输入域读取矩阵和可用资源
+    function readCurrentData() {
+        // 读取 Available 向量
+        let availInputs = document.querySelectorAll("#availRow input");
+        let newAvail = [];
+        for(let i=0; i<m; i++) {
+            let val = parseInt(availInputs[i]?.value);
+            if(isNaN(val)) val = 0;
+            newAvail.push(val);
+        }
+        Available = [...newAvail];
+
+        // 读取 Max 矩阵
+        let newMax = [];
+        for(let i=0; i<n; i++) {
+            let row = [];
+            for(let j=0; j<m; j++) {
+                let inputId = `max_${i}_${j}`;
+                let el = document.getElementById(inputId);
+                let val = parseInt(el?.value);
+                if(isNaN(val)) val = 0;
+                row.push(val);
+            }
+            newMax.push(row);
+        }
+        Max = newMax;
+
+        // 读取 Allocation 矩阵
+        let newAlloc = [];
+        for(let i=0; i<n; i++) {
+            let row = [];
+            for(let j=0; j<m; j++) {
+                let inputId = `alloc_${i}_${j}`;
+                let el = document.getElementById(inputId);
+                let val = parseInt(el?.value);
+                if(isNaN(val)) val = 0;
+                row.push(val);
+            }
+            newAlloc.push(row);
+        }
+        Allocation = newAlloc;
+
+        // 重新计算 Need
+        Need = [];
+        for(let i=0; i<n; i++) {
+            let needRow = [];
+            for(let j=0; j<m; j++) {
+                needRow.push(Max[i][j] - Allocation[i][j]);
+            }
+            Need.push(needRow);
+        }
+        // 可选：更新表格中Need显示区域
+        updateNeedDisplay();
+    }
+
+    // 更新界面上的Need矩阵显示 (只读展示)
+    function updateNeedDisplay() {
+        for(let i=0; i<n; i++) {
+            for(let j=0; j<m; j++) {
+                let needSpan = document.getElementById(`need_${i}_${j}`);
+                if(needSpan) needSpan.innerText = Need[i][j];
+            }
+        }
+    }
+
+    // 安全性检查 (银行家核心)
+    function isSafeState() {
+        let work = [...Available];
+        let finish = new Array(n).fill(false);
+        let safeSeq = [];
+        let workHistory = [];
+
+        while(safeSeq.length < n) {
+            let found = false;
+            for(let i=0; i<n; i++) {
+                if(!finish[i]) {
+                    // 检查 Need[i] <= work
+                    let canAlloc = true;
+                    for(let j=0; j<m; j++) {
+                        if(Need[i][j] > work[j]) {
+                            canAlloc = false;
+                            break;
+                        }
+                    }
+                    if(canAlloc) {
+                        // 回收资源
+                        for(let j=0; j<m; j++) work[j] += Allocation[i][j];
+                        finish[i] = true;
+                        safeSeq.push(i);
+                        workHistory.push([...work]);
+                        found = true;
+                        break; // 重新从头扫描
+                    }
+                }
+            }
+            if(!found) break;
+        }
+
+        if(safeSeq.length === n) {
+            return { safe: true, sequence: safeSeq, workHistory };
+        } else {
+            return { safe: false, sequence: [] };
+        }
+    }
+
+    // 安全性检查+展示
+    function performSafeCheck() {
+        readCurrentData();
+        const result = isSafeState();
+        const statusSpan = document.getElementById("securityStatus");
+        const seqDiv = document.getElementById("safeSeqDisplay");
+        if(result.safe) {
+            statusSpan.innerHTML = '<span class="badge-safe">✅ 当前系统处于安全状态</span>';
+            seqDiv.innerHTML = `📋 安全序列: P${result.sequence.join(' → P')}<br> 💡 按照该序列分配资源可避免死锁。`;
+            addLog(`安全性检查通过，安全序列: P${result.sequence.join(' → P')}`);
+        } else {
+            statusSpan.innerHTML = '<span class="badge-unsafe">⚠️ 当前系统处于不安全状态！可能发生死锁。</span>';
+            seqDiv.innerHTML = `❌ 没有找到安全序列，系统不安全，请调整资源分配。`;
+            addLog(`安全性检查失败：系统不安全，无安全序列`, true);
+        }
+    }
+
+    // 资源请求处理 (银行家算法)
+    function handleRequest(pid, requestVec) {
+        readCurrentData();
+        // 合法性校验
+        if(pid < 0 || pid >= n) {
+            addLog(`无效进程ID: ${pid}`, true);
+            return false;
+        }
+        // 请求 <= Need ?
+        for(let j=0; j<m; j++) {
+            if(requestVec[j] > Need[pid][j]) {
+                addLog(`进程 P${pid} 请求资源 (${requestVec.join(',')}) 超过其声明最大需求 Need (${Need[pid].join(',')})，拒绝`, true);
+                return false;
+            }
+        }
+        // 请求 <= Available ?
+        for(let j=0; j<m; j++) {
+            if(requestVec[j] > Available[j]) {
+                addLog(`进程 P${pid} 请求资源 (${requestVec.join(',')}) 超过当前可用资源 Available (${Available.join(',')})，必须等待`, true);
+                return false;
+            }
+        }
+
+        // 尝试分配
+        let backupAvail = [...Available];
+        let backupAlloc = Allocation.map(row => [...row]);
+        let backupNeed = Need.map(row => [...row]);
+
+        for(let j=0; j<m; j++) {
+            Available[j] -= requestVec[j];
+            Allocation[pid][j] += requestVec[j];
+            Need[pid][j] -= requestVec[j];
+        }
+
+        // 检查新状态安全性
+        const safety = isSafeState();
+        if(safety.safe) {
+            addLog(`✓ 进程 P${pid} 请求 (${requestVec.join(',')}) 成功分配，系统安全。安全序列: P${safety.sequence.join(' → P')}`);
+            // 更新界面中的输入框值 (同步Allocation)
+            for(let j=0; j<m; j++) {
+                let allocInput = document.getElementById(`alloc_${pid}_${j}`);
+                if(allocInput) allocInput.value = Allocation[pid][j];
+                let availInput = document.querySelectorAll("#availRow input")[j];
+                if(availInput) availInput.value = Available[j];
+            }
+            // 重新读取一次并刷新Need显示
+            readCurrentData();
+            updateNeedDisplay();
+            performSafeCheck(); // 刷新安全状态
+            return true;
+        } else {
+            // 回滚
+            Available = backupAvail;
+            Allocation = backupAlloc;
+            Need = backupNeed;
+            addLog(`✗ 进程 P${pid} 请求 (${requestVec.join(',')}) 被拒绝，因为试探后系统不安全`, true);
+            // 恢复界面显示 (从全局恢复)
+            for(let i=0; i<n; i++) {
+                for(let j=0; j<m; j++) {
+                    let allocInput = document.getElementById(`alloc_${i}_${j}`);
+                    if(allocInput) allocInput.value = Allocation[i][j];
+                }
+            }
+            for(let j=0; j<m; j++) {
+                let availInput = document.querySelectorAll("#availRow input")[j];
+                if(availInput) availInput.value = Available[j];
+            }
+            readCurrentData();
+            updateNeedDisplay();
+            performSafeCheck();
+            return false;
+        }
+    }
+
+    // 动态渲染表格 (Max, Allocation, Need, Available)
+    function renderTables() {
+        const container = document.getElementById("tablesContainer");
+        let html = `<div style="overflow-x:auto;"><table>`;
+        // 表头: 进程 | Max矩阵 | Allocation矩阵 | Need矩阵
+        html += `<thead><tr><th>进程</th><th colspan="${m}">Max (最大需求)</th><th colspan="${m}">Allocation (已分配)</th><th colspan="${m}">Need (尚需 = Max-Alloc)</th></tr>`;
+        html += `<tr><th></th>`;
+        for(let r=0; r<3; r++) {
+            for(let j=0; j<m; j++) {
+                let resName = String.fromCharCode(65+j);
+                if(r===0) html += `<th class="resource-header">${resName}</th>`;
+                else if(r===1) html += `<th class="resource-header">${resName}</th>`;
+                else html += `<th class="resource-header">${resName}</th>`;
+            }
+        }
+        html += `</tr></thead><tbody>`;
+
+        for(let i=0; i<n; i++) {
+            html += `<tr><td style="font-weight:bold;">P${i}</td>`;
+            // Max 输入框
+            for(let j=0; j<m; j++) {
+                html += `<td class="input-cell"><input type="number" id="max_${i}_${j}" value="${Max[i][j]}" style="width:60px;"></td>`;
+            }
+            // Allocation 输入框
+            for(let j=0; j<m; j++) {
+                html += `<td class="input-cell"><input type="number" id="alloc_${i}_${j}" value="${Allocation[i][j]}" style="width:60px;"></td>`;
+            }
+            // Need 展示 (只读)
+            for(let j=0; j<m; j++) {
+                let needVal = Need[i][j];
+                html += `<td><span id="need_${i}_${j}" style="font-weight:500; background:#f4f7fb; padding:4px 8px; border-radius:12px;">${needVal}</span></td>`;
+            }
+            html += `</tr>`;
+        }
+        // 可用资源行
+        html += `<tr style="background:#eef2ff;"><td><strong>Available</strong></td>`;
+        for(let j=0; j<m; j++) {
+            html += `<td colspan="1" class="input-cell" id="availRow"><input type="number" id="avail_${j}" value="${Available[j]}" style="width:70px;"></td>`;
+        }
+        html += `<td colspan="${m*2}"></td></tr>`;
+        html += `</tbody></table></div>`;
+        container.innerHTML = html;
+
+        // 绑定 change 事件自动重新计算 Need (实时)
+        for(let i=0; i<n; i++) {
+            for(let j=0; j<m; j++) {
+                let maxInput = document.getElementById(`max_${i}_${j}`);
+                let allocInput = document.getElementById(`alloc_${i}_${j}`);
+                if(maxInput) maxInput.addEventListener('input', () => { readCurrentData(); updateNeedDisplay(); });
+                if(allocInput) allocInput.addEventListener('input', () => { readCurrentData(); updateNeedDisplay(); });
+            }
+        }
+        for(let j=0; j<m; j++) {
+            let availInput = document.getElementById(`avail_${j}`);
+            if(availInput) availInput.addEventListener('input', () => { readCurrentData(); });
+        }
+        readCurrentData(); // 初始同步
+    }
+
+    // 重置矩阵 (根据n,m创建默认零矩阵)
+    function resetMatrices() {
+        n = parseInt(document.getElementById("procNum").value);
+        m = parseInt(document.getElementById("resNum").value);
+        if(isNaN(n)) n=5;
+        if(isNaN(m)) m=3;
+        // 初始化数据结构
+        Max = Array(n).fill().map(() => Array(m).fill(0));
+        Allocation = Array(n).fill().map(() => Array(m).fill(0));
+        Need = Array(n).fill().map(() => Array(m).fill(0));
+        Available = Array(m).fill(0);
+        // 默认给个小例子让界面不空旷
+        if(n>=5 && m>=3) {
+            // 类似初始测试数据
+            let demoMax = [[7,5,3],[3,2,2],[9,0,2],[2,2,2],[4,3,3]];
+            let demoAlloc = [[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]];
+            let demoAvail = [10,5,7];
+            for(let i=0; i<Math.min(n,5); i++) {
+                for(let j=0; j<m; j++) {
+                    Max[i][j] = demoMax[i][j] || 0;
+                    Allocation[i][j] = demoAlloc[i][j] || 0;
+                }
+            }
+            for(let j=0; j<m; j++) Available[j] = demoAvail[j];
+        }
+        for(let i=0; i<n; i++)
+            for(let j=0; j<m; j++)
+                Need[i][j] = Max[i][j] - Allocation[i][j];
+        renderTables();
+        addLog(`重置为 ${n} 进程, ${m} 资源, 当前数据可编辑。`);
+    }
+
+    // 加载课本经典案例
+    function loadClassic() {
+        document.getElementById("procNum").value = 5;
+        document.getElementById("resNum").value = 3;
+        n=5; m=3;
+        Max = [
+            [7,5,3],
+            [3,2,2],
+            [9,0,2],
+            [2,2,2],
+            [4,3,3]
+        ];
+        Allocation = [
+            [0,1,0],
+            [2,0,0],
+            [3,0,2],
+            [2,1,1],
+            [0,0,2]
+        ];
+        Available = [10,5,7];
+        Need = Max.map((row,i) => row.map((val,idx) => val - Allocation[i][idx]));
+        renderTables();
+        addLog("已加载经典银行家算法案例（安全初始状态）");
+        performSafeCheck();
+    }
+
+    // 事件绑定
+    document.getElementById("initBtn").addEventListener("click", () => {
+        resetMatrices();
+    });
+    document.getElementById("safeCheckBtn").addEventListener("click", () => {
+        readCurrentData();
+        performSafeCheck();
+    });
+    document.getElementById("requestBtn").addEventListener("click", () => {
+        let pid = parseInt(document.getElementById("reqPid").value);
+        let vecStr = document.getElementById("reqVec").value.trim();
+        if(!vecStr) {
+            addLog("请输入请求向量，如 '1,0,2'", true);
+            return;
+        }
+        let parts = vecStr.split(',').map(v => parseInt(v.trim()));
+        if(parts.length !== m) {
+            addLog(`资源种类为 ${m} 种，请求向量必须包含 ${m} 个数字`, true);
+            return;
+        }
+        if(parts.some(isNaN)) {
+            addLog("请求向量格式错误，请使用逗号分隔，如 1,0,2", true);
+            return;
+        }
+        handleRequest(pid, parts);
+    });
+    document.getElementById("loadExampleBtn").addEventListener("click", () => {
+        loadClassic();
+    });
+
+    // 初次加载
+    resetMatrices();
+    performSafeCheck();
+</script>
+</body>
+</html>
